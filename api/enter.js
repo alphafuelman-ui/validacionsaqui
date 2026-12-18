@@ -33,18 +33,9 @@ module.exports = async function handler(req, res) {
   try {
     const mobile = isMobileRequest(req.headers);
     const inMexico = isAllowedCountry(req.headers, ALLOWED_COUNTRY);
+    const showMobile = mobile && inMexico;
 
-    res.setHeader("Vary", "User-Agent, Sec-CH-UA-Mobile, x-vercel-ip-country");
-
-    // PC / MacBook / fora do México (ex: Face Ads): redireciona direto para o link externo
-    if (!mobile || !inMexico) {
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-      res.writeHead(302, { Location: PC_MAC_URL });
-      return res.end();
-    }
-
-    // Celular no México: Proxy Reverso mantendo o domínio principal na barra
-    const baseOrigin = MOBILE_URL.replace(/\/$/, "");
+    const baseOrigin = (showMobile ? MOBILE_URL : PC_MAC_URL).replace(/\/$/, "");
     const targetUrl = `${baseOrigin}${req.url || "/"}`;
 
     const host = req.headers["x-forwarded-host"] || req.headers.host || "";
@@ -106,6 +97,7 @@ module.exports = async function handler(req, res) {
     } else {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
     }
+    res.setHeader("Vary", "User-Agent, Sec-CH-UA-Mobile, cf-ipcountry, x-vercel-ip-country");
 
     if (upstreamRes.status >= 300 && upstreamRes.status < 400) {
       const location = upstreamRes.headers.get("location");
